@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard Financiero</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="css/styles.css">
+
+  <!-- Org config PRIMERO — define ORGS[], getActiveOrg() solo produccion -->
+  <script src="config/config.js"></script>   
+   
+
+  <!-- Mapeo de cuentas a ambientes (production / staging / development) -->
+  <script src="config/environments.js"></script>
+  <script src="js/auth.js"></script>
+  <script src="config/orgs.js"></script>
+
+
+  <!-- JS de lógica -->
+
+  <script src="js/csv-export.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/org-switcher.js"></script>
+
+</head>
+
+<body>
+
+<!-- ── Loading overlay ──────────────────────────────────────── -->
+<div id="loading-overlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Cargando datos…</div>
+</div>
+
+<!-- ── Shell: sidebar + main ────────────────────────────────── -->
+<div class="shell">
+
+  <!-- ══ SIDEBAR ══════════════════════════════════════════════ -->
+  <aside class="sidebar">
+
+    <!-- Marca -->
+    <div class="sidebar-brand">
+      <div class="brand-eyebrow">ION Financiera</div>
+      <div class="brand-name">FinDash</div>
+    </div>
+
+    <!-- Organizaciones -->
+    <div class="sidebar-section-label">General</div>
+    <div id="org-list-overview" class="org-list" style="margin-bottom:16px;">
+      <div class="org-item active" id="overview-item" data-org-id="overview">
+        <div class="org-dot" id="overview-dot"></div>
+        <div class="org-info">
+          <span class="org-name">Resumen Global</span>
+          <span class="org-sub">Todas las organizaciones</span>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-section-label">Organización</div>
+    <div id="org-list" class="org-list"></div>
+
+  <!-- FORECAST SECTION -->
+  <div class="sidebar-section-label">
+      Forecast
+  </div>
+  <div id="forecast-list" class="org-list">
+
+      <div
+          class="org-item"
+          id="forecast-overview-item"
+          data-org-id="forecast"
+      >
+          <div class="org-dot"></div>
+          <div class="org-info">
+              <span class="org-name">
+                  Forecast Global
+              </span>
+              <span class="org-sub">
+                  Predicción anual
+              </span>
+          </div>
+      </div>
+  </div>
+    <!-- Spacer -->
+    <div style="flex:1;"></div>
+
+    <!-- Footer info -->
+    <div class="sidebar-footer">
+      <div class="sidebar-footer-row" id="footer-date">
+        <span class="footer-label">Fecha</span>
+        <span class="footer-value" id="sidebar-date">—</span>
+      </div>
+      <div class="sidebar-footer-row">
+        <span class="footer-label">Versión</span>
+        <span class="footer-value">1.2.0</span>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ══ MAIN ════════════════════════════════════════════════ -->
+  <div class="main-col">
+
+    <!-- ── TOP BAR ──────────────────────────────────────────── -->
+    <header class="top-bar">
+
+      <div class="top-bar-left">
+        <div class="dash-eyebrow" id="dash-eyebrow">Infraestructura Cloud · AWS</div>
+        <h1 class="dash-title" id="dash-title">Dashboard Financiero</h1>
+      </div>
+
+      <div class="top-bar-controls">
+
+        <!-- Granularidad -->
+        <div class="toggle-group" id="granularity-toggle">
+          <button class="toggle-btn active" data-value="monthly">Mensual</button>
+          <button class="toggle-btn"        data-value="weekly">Semanal</button>
+        </div>
+
+        <!-- Divisa -->
+        <div class="toggle-group" id="currency-toggle">
+          <button class="toggle-btn active" data-currency="USD">USD</button>
+          <button class="toggle-btn"        data-currency="MXN">MXN</button>
+        </div>
+
+        <button class="btn-csv" id="btn-csv-cuentas" title="Descargar CSV de cuentas">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M7 1v8M4 6l3 3 3-3M2 10v1a1 1 0 001 1h8a1 1 0 001-1v-1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          CSV
+        </button>
+        <span id="fx-rate-tag" class="fx-tag"></span>
+
+      </div>
+
+      <!-- Hidden select para compatibilidad con app.js -->
+      <select id="selector-granularidad" style="display:none;">
+        <option value="monthly">Mensual</option>
+        <option value="weekly">Semanal</option>
+      </select>
+
+    </header>
+
+    <!-- ── CONTENT ──────────────────────────────────────────── -->
+    <div class="content-area">
+
+      <!-- ── HERO KPI ──────────────────────────────────────── -->
+      <section class="hero-kpi anim-fade-up d-0">
+        <div class="hero-kpi-main">
+          <div class="kpi-label">Costo Total · Periodo Actual</div>
+          <div class="kpi-value-hero" id="kpi-total">—</div>
+          <div class="kpi-change flat" id="kpi-change">—</div>
+          <div class="kpi-period-tag" id="kpi-period"></div>
+          <button class="btn-historico" id="btn-abrir-historico">
+            <span class="btn-hist-icon">◷</span> Ver histórico
+          </button>
+        </div>
+        <div class="hero-kpi-divider"></div>
+        <div class="hero-kpi-meta">
+          <div class="meta-row">
+            <span class="meta-row-label">Periodo anterior</span>
+            <span class="meta-row-value" id="kpi-prev-value">—</span>
+          </div>
+          <div class="meta-row">
+            <span class="meta-row-label">Variación absoluta</span>
+            <span class="meta-row-value" id="kpi-abs-change">—</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── KPI POR CUENTA ────────────────────────────────── -->
+      <section class="anim-fade-up d-1">
+        <div class="section-header">
+          <span class="section-title">KPI por Cuenta</span>
+          <span class="section-rule"></span>
+        </div>
+        <div id="kpi-cuentas-grid" class="kpi-grid"></div>
+      </section>
+
+      <!-- ── TABLA CUENTAS ─────────────────────────────────── -->
+      <section class="anim-fade-up d-2">
+        <div class="section-header">
+          <span class="section-title">Resumen por Cuenta</span>
+          <span class="section-rule"></span>
+        </div>
+        <div class="table-wrap">
+          <div class="table-scroll">
+            <table id="tabla-cuentas">
+              <thead id="header-cuentas"></thead>
+              <tbody id="body-cuentas"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── GRÁFICA CUENTAS ───────────────────────────────── -->
+      <section class="anim-fade-up d-3">
+        <div class="section-header">
+          <span class="section-title">Distribución Total</span>
+          <span class="section-rule"></span>
+        </div>
+        <div class="chart-card">
+          <canvas id="grafica-cuentas"></canvas>
+        </div>
+      </section>
+
+    </div><!-- /content-area -->
+
+    <!-- ── OVERVIEW PANEL ─────────────────────────────────── -->
+    <div class="overview-area hidden" id="overview-area">
+
+    <section class="hero-kpi anim-fade-up d-0" id="overview-hero">
+    <div class="hero-kpi-main">
+
+    <div class="hero-kpi-total-block">
+
+      <div class="kpi-label">
+        Costo Total Consolidado · Periodo Actual
+      </div>
+
+      <div
+        class="kpi-value-hero"
+        id="overview-total">
+
+        —
+
+      </div>
+
+      <div
+        class="kpi-period-tag"
+        id="overview-period">
+
+      </div>
+
+        <!-- FORECAST KPI -->
+        <div
+          class="overview-forecast-card"
+          id="overview-forecast-toggle">
+
+          <div class="overview-forecast-header">
+
+            <div class="overview-forecast-label">
+              Forecast anual esperado
+            </div>
+
+            <div class="overview-forecast-action">
+              Ver distribución ▼
+            </div>
+
+          </div>
+
+          <div
+            class="overview-forecast-value"
+            id="overview-forecast-total">
+
+            --
+
+          </div>
+
+          <div
+            class="overview-forecast-meta"
+            id="overview-forecast-meta">
+
+            --
+
+          </div>
+
+        </div>
+
+        <!-- Drawer / expand gráfico -->
+        <div
+          class="overview-forecast-expand hidden"
+          id="overview-forecast-expand">
+
+      <div class="overview-forecast-charts-grid">
+
+        <!-- Forecast -->
+        <div class="overview-forecast-chart-card">
+
+          <div class="overview-forecast-chart-title">
+            Forecast anual
+          </div>
+
+          <div class="overview-forecast-chart-wrap">
+            <canvas id="overview-forecast-chart"></canvas>
+          </div>
+
+          <div
+            class="overview-forecast-org-legend"
+            id="overview-forecast-main-legend">
+          </div>
+
+        </div>
+
+        <!-- Distribución orgs -->
+        <div class="overview-forecast-chart-card">
+
+          <div class="overview-forecast-chart-title">
+            Distribución por organización
+          </div>
+
+          <div class="overview-forecast-chart-wrap">
+            <canvas id="overview-forecast-org-chart"></canvas>
+          </div>
+
+          <div
+            class="overview-forecast-org-legend"
+            id="overview-forecast-org-legend">
+          </div>
+
+        </div>
+
+      </div>
+
+        </div>
+
+      </div>
+
+    <!-- PRESUPUESTO -->
+    <div class="overview-budget-card">
+
+      <!-- TOTAL -->
+      <div class="overview-budget-block">
+
+        <div class="overview-budget-label">
+          Presupuesto anual total
+        </div>
+
+        <div
+          id="overview-budget-total"
+          class="overview-budget-total">
+
+          --
+
+        </div>
+
+      </div>
+
+      <!-- CONSUMIDO -->
+      <div class="overview-budget-block">
+
+        <div class="overview-budget-subtitle-consumed">
+          Total consumido
+        </div>
+
+        <div
+          id="overview-budget-consumed"
+          class="overview-budget-value-consumed">
+
+          --
+
+        </div>
+
+        <div
+          id="overview-budget-consumed-progress"
+          class="overview-budget-progress-consumed">
+
+          --
+
+        </div>
+
+      </div>
+
+      <!-- RESTANTE -->
+      <div class="overview-budget-block">
+
+        <div class="overview-budget-subtitle-remaining">
+          Presupuesto restante
+        </div>
+
+        <div
+          id="overview-budget-remaining"
+          class="overview-budget-value-remaining">
+
+          --
+
+        </div>
+
+        <div
+          id="overview-budget-progress"
+          class="overview-budget-progress-remaining">
+
+          --
+
+        </div>
+
+      </div>
+
+    </div>
+
+        </div>
+        <div class="hero-kpi-divider"></div>
+        <div class="hero-kpi-meta" id="overview-meta"></div>
+      </section>
+
+      <section class="anim-fade-up d-1">
+        <div class="section-header">
+          <span class="section-title">Distribución por Organización</span>
+          <span class="section-rule"></span>
+        </div>
+        <div class="overview-toolbar">
+          <div class="overview-toolbar-group select-wrapper">
+
+            <span class="overview-toolbar-label">
+              Periodo
+            </span>
+
+            <select id="overview-month-select"
+                    class="overview-month-select">
+
+              <option value="ALL">
+                Histórico completo
+              </option>
+
+            </select>
+          </div>
+        </div>
+        <div class="overview-chart-wrap">
+          <canvas id="overview-pie"></canvas>
+        </div>
+      </section>
+
+      <!-- ── DISTRIBUCIÓN POR AMBIENTE ──────────────────────── -->
+      <section class="anim-fade-up d-2" id="overview-env-wrapper">
+        <div class="section-header">
+          <span class="section-title">Distribución por Ambiente</span>
+          <span class="section-rule"></span>
+        </div>
+        <div id="overview-env-section" class="env-section"></div>
+      </section>
+
+    </div><!-- /overview-area -->
+   
+<!--FORECAST VIEW ══════════════════════════════════════════════════════════════ -->
+<section id="forecast-view" class="forecast-view hidden">
+
+  <!-- ── HERO KPI ROW ──────────────────────────────────────────── -->
+  <section class="hero-kpi anim-fade-up d-0" id="forecast-hero">
+    <div class="hero-kpi-main">
+
+      <!-- Total anual forecast -->
+      <div class="hero-kpi-total-block">
+        <div class="kpi-label">Forecast Total Anual · Todas las orgs</div>
+        <div class="kpi-value-hero" id="forecast-total">—</div>
+        <div class="kpi-period-tag" id="forecast-period"></div>
+      </div>
+
+      <!-- Divider -->
+      <div class="hero-kpi-divider"></div>
+
+      <!-- Meta: crecimiento promedio + mes pico -->
+      <div class="hero-kpi-meta" id="forecast-meta">
+        <div class="meta-row">
+          <span class="meta-row-label">Crecimiento prom. mensual</span>
+          <span class="meta-row-value" id="forecast-avg-growth">—</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-row-label">Mes de mayor costo</span>
+          <span class="meta-row-value" id="forecast-peak-month">—</span>
+        </div>
+      </div>
+
+      <!-- Divider -->
+      <div class="hero-kpi-divider"></div>
+
+      <!-- Último histórico vs primer forecast -->
+      <div class="hero-kpi-meta">
+        <div class="meta-row">
+          <span class="meta-row-label">Último mes histórico</span>
+          <span class="meta-row-value" id="forecast-last-hist">—</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-row-label">Primer mes proyectado</span>
+          <span class="meta-row-value" id="forecast-first-proj">—</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ── KPI CARDS POR ORG ─────────────────────────────────────── -->
+  <section class="anim-fade-up d-1">
+    <div class="section-header">
+      <span class="section-title">Forecast por Organización</span>
+      <span class="section-rule"></span>
+    </div>
+    <div id="forecast-org-kpis" class="kpi-grid"></div>
+  </section>
+
+  <!-- ── GRÁFICA PRINCIPAL: orgs consolidado / por org ────────── -->
+  <section class="anim-fade-up d-2">
+    <div class="section-header">
+      <span class="section-title">Histórico vs Proyección</span>
+      <span class="section-rule"></span>
+      <div class="toggle-group" id="forecast-chart-toggle">
+        <button class="toggle-btn active" data-mode="consolidated">Consolidado</button>
+        <button class="toggle-btn" data-mode="byorg">Por organización</button>
+      </div>
+    </div>
+    <div class="chart-card forecast-chart-card">
+      <canvas id="forecast-main-chart"></canvas>
+    </div>
+    <div class="forecast-legend" id="forecast-legend"></div>
+  </section>
+
+  <!-- ── GRÁFICAS POR ORG (cuentas de cada org) ───────────────── -->
+  <section class="anim-fade-up d-3">
+    <div class="section-header">
+      <span class="section-title">Histórico vs Proyección · Por Cuenta</span>
+      <span class="section-rule"></span>
+    </div>
+    <!-- Se genera un chart-card por cada org vía JS -->
+    <div id="forecast-org-charts" class="forecast-org-charts"></div>
+  </section>
+
+  <!-- ── TABLA FORECAST ────────────────────────────────────────── -->
+  <section class="anim-fade-up d-4">
+    <div class="section-header">
+      <span class="section-title">Tabla de Proyección Mensual</span>
+      <span class="section-rule"></span>
+      <span class="forecast-table-hint">
+        <span class="forecast-badge-hist">■</span> Histórico
+        <span class="forecast-badge-proj">■</span> Proyectado
+      </span>
+    </div>
+    <div class="table-wrap">
+      <div class="table-scroll">
+        <table id="forecast-table">
+          <thead id="forecast-table-head"></thead>
+          <tbody id="forecast-table-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+</section>
+  </div><!-- /main-col -->
+</div><!-- /shell -->
+
+<!-- ── DRAWER SERVICIOS — fixed, fuera del shell ─────────────── -->
+<div class="svc-drawer hidden" id="detalle-servicios">
+
+  <!-- Backdrop: click cierra -->
+  <div class="svc-backdrop" id="svc-backdrop"></div>
+
+  <!-- Panel -->
+  <div class="svc-panel" id="svc-panel">
+
+    <!-- Header fijo — nunca scrollea -->
+    <div class="svc-header">
+      <div class="detail-title">
+        Servicios · <span id="detalle-cuenta-nombre">—</span>
+      </div>
+      <div class="svc-header-actions">
+        <button class="btn-csv" id="btn-csv-servicios" title="Descargar CSV">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M7 1v8M4 6l3 3 3-3M2 10v1a1 1 0 001 1h8a1 1 0 001-1v-1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          CSV
+        </button>
+        <button class="btn-close" id="cerrar-detalle">✕ Cerrar</button>
+      </div>
+    </div>
+
+    <!-- Body — solo esto scrollea -->
+    <div class="svc-body">
+
+      <div class="table-wrap">
+        <div class="table-scroll">
+          <table id="tabla-servicios">
+            <thead id="header-servicios"></thead>
+            <tbody id="body-servicios"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="section-header" style="margin-top:32px;">
+        <span class="section-title" id="titulo-grafica-servicios" style="display:none;">
+          Distribución por Servicio
+        </span>
+        <span class="section-rule"></span>
+      </div>
+
+      <div class="chart-card" style="height:220px; margin-top:0;">
+        <canvas id="grafica-servicios"></canvas>
+      </div>
+
+    </div><!-- /svc-body -->
+  </div><!-- /svc-panel -->
+</div><!-- /svc-drawer -->
+
+<script>
+  // ── Servicios drawer: expand + backdrop ──────────────────────
+  document.getElementById('svc-backdrop')?.addEventListener('click', () => {
+    document.getElementById('cerrar-detalle')?.click();
+  });
+  document.getElementById('svc-expand-btn')?.addEventListener('click', () => {
+    const panel = document.getElementById('svc-panel');
+    const btn   = document.getElementById('svc-expand-btn');
+    const expanded = panel.classList.toggle('expanded');
+    btn.textContent = expanded ? '⤡' : '⤢';
+    btn.title       = expanded ? 'Reducir' : 'Expandir';
+  });
+
+  // ── Fecha en sidebar ──────────────────────────────────────────
+  document.getElementById('sidebar-date').textContent =
+    new Date().toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'numeric' });
+
+  // ── Granularity toggle ────────────────────────────────────────
+  document.querySelectorAll('#granularity-toggle .toggle-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#granularity-toggle .toggle-btn')
+        .forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const sel = document.getElementById('selector-granularidad');
+      sel.value = btn.dataset.value;
+      sel.dispatchEvent(new Event('change'));
+    });
+  });
+
+
+  // ── Modal histórico: cerrar al hacer click en el overlay (fuera del panel) ──
+  document.getElementById('hist-overlay')?.addEventListener('click', e => {
+    if (e.target === document.getElementById('hist-overlay')) {
+      document.getElementById('hist-drawer-close')?.click();
+    }
+  });
+</script>
+
+<script src="js/app.js"></script>
+
+<!-- ── Modal Histórico ───────────────────────────────────────── -->
+<div class="hist-overlay" id="hist-overlay">
+  <aside class="hist-drawer" id="hist-drawer">
+
+    <div class="hist-drawer-header">
+      <div class="hist-drawer-title">
+        <div class="hist-drawer-title-main">Histórico de variaciones</div>
+        <div class="hist-drawer-title-sub" id="hist-drawer-subtitle">— periodos —</div>
+      </div>
+      <div class="hist-drawer-header-actions">
+        <button class="hist-drawer-close" id="hist-drawer-close" aria-label="Cerrar">✕ Cerrar</button>
+      </div>
+    </div>
+
+    <div class="hist-drawer-body" id="hist-drawer-body">
+      <div class="hist-empty">Cargando…</div>
+    </div>
+
+  </aside>
+</div><!-- /hist-overlay -->
+<script src="js/forecast.js"></script>
+</body>
+</html>
