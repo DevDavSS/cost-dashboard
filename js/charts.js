@@ -33,7 +33,7 @@ let chartCuentas = null;
 let chartServicios = null;
 
 // ── Chart.js defaults ────────────────────────────
-Chart.defaults.color = '#8a909e';
+Chart.defaults.color = '#4a5568';
 Chart.defaults.font.family = "'Inter', sans-serif";
 Chart.defaults.font.size = 11;
 
@@ -44,11 +44,11 @@ function darkGridOptions() {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: '#181c22',
-        borderColor: '#2c3140',
+        backgroundColor: '#ffffff',
+        borderColor: '#d0d5dd',
         borderWidth: 1,
-        titleColor: '#8a909e',
-        bodyColor: '#d8dde6',
+        titleColor: '#4a5568',
+        bodyColor: '#1a1f2e',
         padding: 10,
         callbacks: {
           label: ctx => ` ${$sym()}${$fmt(ctx.parsed.y)}`
@@ -58,10 +58,10 @@ function darkGridOptions() {
     scales: {
       y: {
         beginAtZero: true,
-        grid: { color: '#232730', lineWidth: 1 },
+        grid: { color: '#e2e6eb', lineWidth: 1 },
         ticks: {
           font: { family: "'JetBrains Mono', monospace", size: 10 },
-          color: '#52586a',
+          color: '#8a9ab0',
           callback: v => $sym() + (v * (_currency === 'MXN' ? _fxRate : 1)).toLocaleString('en-US', { maximumFractionDigits: 0 })
         }
       },
@@ -69,7 +69,7 @@ function darkGridOptions() {
         grid: { display: false },
         ticks: {
           font: { family: "'JetBrains Mono', monospace", size: 10 },
-          color: '#52586a',
+          color: '#8a9ab0',
           maxRotation: 30
         }
       }
@@ -163,8 +163,8 @@ function crearGraficaCuentas(cuentasArray) {
     data: {
       labels: cuentasArray.map(c => c.nombre),
       datasets: [{ label: 'Total', data: cuentasArray.map(c => c.total * (_currency === 'MXN' ? _fxRate : 1)),
-        backgroundColor: 'rgba(123,143,173,0.45)', borderColor: 'rgba(123,143,173,0.85)',
-        borderWidth: 1, borderRadius: 4, hoverBackgroundColor: 'rgba(123,143,173,0.65)' }]
+        backgroundColor: 'rgba(23,207,119,0.35)', borderColor: 'rgba(23,207,119,0.85)',
+        borderWidth: 1, borderRadius: 4, hoverBackgroundColor: 'rgba(23,207,119,0.55)' }]
     },
     options: darkGridOptions()
   });
@@ -220,8 +220,8 @@ function crearGraficaServicios(serviciosArray) {
     data: {
       labels: serviciosArray.map(s => s.nombre),
       datasets: [{ label: 'Total', data: serviciosArray.map(s => s.total * (_currency === 'MXN' ? _fxRate : 1)),
-        backgroundColor: 'rgba(62,207,142,0.4)', borderColor: 'rgba(62,207,142,0.8)',
-        borderWidth: 1, borderRadius: 4, hoverBackgroundColor: 'rgba(62,207,142,0.6)' }]
+        backgroundColor: 'rgba(75,75,255,0.35)', borderColor: 'rgba(75,75,255,0.8)',
+        borderWidth: 1, borderRadius: 4, hoverBackgroundColor: 'rgba(75,75,255,0.55)' }]
     },
     options: darkGridOptions()
   });
@@ -235,7 +235,13 @@ function renderKPI(data, kpiData) {
   if (!kpiData) return;
   const { actual_cost, previous_cost, difference, percent, actual_period, previous_period } = kpiData;
 
-  document.getElementById('kpi-total').textContent = `${$sym()}${$fmt(actual_cost)}`;
+  const gran = (typeof granularidad !== 'undefined') ? granularidad : 'monthly';
+  const meses = dataset?.[gran]?.meses || [];
+  const lastMes = meses[meses.length - 1];
+  const currentMonthCost = Object.values(dataset?.[gran]?.cuentas || {})
+    .reduce((s, c) => s + (c?.mensual?.[lastMes] || 0), 0);
+
+  document.getElementById('kpi-total').textContent = `${$sym()}${$fmt(currentMonthCost)}`;
 
   const signo = difference >= 0 ? '+' : '';
   /* sube → clase 'up' (rojo) · baja → clase 'down' (verde) */
@@ -755,7 +761,7 @@ if (forecastToggle && !forecastToggle.dataset.bound) {
 
           <span
             class="overview-forecast-legend-dot"
-            style="background:rgba(123,143,173,.85)">
+            style="background:rgba(75,75,255,.85)">
           </span>
 
           <span class="overview-forecast-legend-name">
@@ -774,7 +780,7 @@ if (forecastToggle && !forecastToggle.dataset.bound) {
 
           <span
             class="overview-forecast-legend-dot"
-            style="background:rgba(62,207,142,.85)">
+            style="background:rgba(23,207,119,.85)">
           </span>
 
           <span class="overview-forecast-legend-name">
@@ -830,11 +836,11 @@ if (forecastToggle && !forecastToggle.dataset.bound) {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: '#181c22',
-          borderColor:     '#2c3140',
+          backgroundColor: '#ffffff',
+          borderColor:     '#d0d5dd',
           borderWidth:     1,
-          titleColor:      '#8a909e',
-          bodyColor:       '#d8dde6',
+          titleColor:      '#4a5568',
+          bodyColor:       '#1a1f2e',
           padding:         12,
           callbacks: {
             label: ctx => {
@@ -856,10 +862,10 @@ if (forecastToggle && !forecastToggle.dataset.bound) {
         ctx.save();
         ctx.textAlign    = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle    = '#52586a';
+        ctx.fillStyle    = '#8a9ab0';
         ctx.font         = `500 11px 'Inter', sans-serif`;
         ctx.fillText('Total', cx, cy - 14);
-        ctx.fillStyle = '#d8dde6';
+        ctx.fillStyle = '#1a1f2e';
         ctx.font      = `600 18px 'JetBrains Mono', monospace`;
         const label = sym + (totalGlobal * rate).toLocaleString('en-US', { maximumFractionDigits: 0 });
         ctx.fillText(label, cx, cy + 8);
@@ -979,15 +985,15 @@ if (forecastToggle && !forecastToggle.dataset.bound) {
 
               tooltip: {
 
-                backgroundColor: '#181c22',
+                backgroundColor: '#ffffff',
 
-                borderColor: '#2c3140',
+                borderColor: '#d0d5dd',
 
                 borderWidth: 1,
 
-                titleColor: '#8a909e',
+                titleColor: '#4a5568',
 
-                bodyColor: '#d8dde6',
+                bodyColor: '#1a1f2e',
 
                 callbacks: {
 
@@ -1035,7 +1041,7 @@ if (forecastToggle && !forecastToggle.dataset.bound) {
                 ctx.textBaseline = 'middle';
 
                 // label
-                ctx.fillStyle = '#6b7280';
+                ctx.fillStyle = '#8a9ab0';
 
                 ctx.font =
                   `500 11px 'Inter', sans-serif`;
@@ -1047,7 +1053,7 @@ if (forecastToggle && !forecastToggle.dataset.bound) {
                 );
 
                 // total
-                ctx.fillStyle = '#d8dde6';
+                ctx.fillStyle = '#1a1f2e';
 
                 ctx.font =
                   `700 18px 'JetBrains Mono', monospace`;
@@ -1166,13 +1172,13 @@ function renderForecastChart(consumed, projectedRemaining) {
           ],
 
           backgroundColor: [
-            'rgba(123,143,173,.75)',
-            'rgba(62,207,142,.55)'
+            'rgba(75,75,255,.65)',
+            'rgba(23,207,119,.55)'
           ],
 
           borderColor: [
-            'rgba(123,143,173,1)',
-            'rgba(62,207,142,1)'
+            'rgba(75,75,255,1)',
+            'rgba(23,207,119,1)'
           ],
 
           borderWidth: 2,
@@ -1194,7 +1200,7 @@ function renderForecastChart(consumed, projectedRemaining) {
 
             labels: {
 
-              color: '#8a909e',
+              color: '#4a5568',
 
               font: {
                 family: 'Inter',
@@ -1207,12 +1213,12 @@ function renderForecastChart(consumed, projectedRemaining) {
 
           tooltip: {
 
-            backgroundColor: '#181c22',
-            borderColor: '#2c3140',
+            backgroundColor: '#ffffff',
+            borderColor: '#d0d5dd',
             borderWidth: 1,
 
-            titleColor: '#8a909e',
-            bodyColor: '#d8dde6',
+            titleColor: '#4a5568',
+            bodyColor: '#1a1f2e',
 
             callbacks: {
 
@@ -1258,7 +1264,7 @@ function renderForecastChart(consumed, projectedRemaining) {
           ctx.textBaseline = 'middle';
 
           // label
-          ctx.fillStyle = '#6b7280';
+          ctx.fillStyle = '#8a9ab0';
 
           ctx.font =
             `500 11px 'Inter', sans-serif`;
@@ -1270,7 +1276,7 @@ function renderForecastChart(consumed, projectedRemaining) {
           );
 
           // total
-          ctx.fillStyle = '#d8dde6';
+          ctx.fillStyle = '#1a1f2e';
 
           ctx.font =
             `700 18px 'JetBrains Mono', monospace`;
@@ -1404,7 +1410,7 @@ function renderEnvironmentCharts(orgsConDatos, rate, sym) {
     presentEnvs.forEach(envKey => {
       const meta = (typeof ENVIRONMENT_META !== 'undefined' && ENVIRONMENT_META[envKey])
         ? ENVIRONMENT_META[envKey]
-        : { label: envKey, color: '#6b7280', colorAlpha: '#6b7280bb' };
+        : { label: envKey, color: '#8a9ab0', colorAlpha: '#6b7280bb' };
       const cost       = envTotals[envKey] * rate;
       const pct        = totalOrg > 0 ? ((envTotals[envKey] / totalOrg) * 100).toFixed(1) : '0.0';
       const subcuentas = (cuentasPorEnv[envKey] || []).sort((a, b) => b.total - a.total);
@@ -1464,7 +1470,7 @@ function renderEnvironmentCharts(orgsConDatos, rate, sym) {
     const canvas      = document.getElementById(`env-chart-${org.id}`);
     const chartLabels = presentEnvs.map(k => (ENVIRONMENT_META?.[k]?.label || k));
     const chartValues = presentEnvs.map(k => envTotals[k] * rate);
-    const chartColors = presentEnvs.map(k => ENVIRONMENT_META?.[k]?.color     || '#6b7280');
+    const chartColors = presentEnvs.map(k => ENVIRONMENT_META?.[k]?.color     || '#8a9ab0');
     const chartAlpha  = presentEnvs.map(k => ENVIRONMENT_META?.[k]?.colorAlpha || '#6b7280bb');
     const totalDisplay = totalOrg * rate;
 
@@ -1487,11 +1493,11 @@ function renderEnvironmentCharts(orgsConDatos, rate, sym) {
         plugins: {
           legend: { display: false },
           tooltip: {
-            backgroundColor: '#181c22',
-            borderColor:     '#2c3140',
+            backgroundColor: '#ffffff',
+            borderColor:     '#d0d5dd',
             borderWidth:     1,
-            titleColor:      '#8a909e',
-            bodyColor:       '#d8dde6',
+            titleColor:      '#4a5568',
+            bodyColor:       '#1a1f2e',
             padding:         12,
             callbacks: {
               label: ctx => {
@@ -1512,10 +1518,10 @@ function renderEnvironmentCharts(orgsConDatos, rate, sym) {
           ctx.save();
           ctx.textAlign    = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle    = '#52586a';
+          ctx.fillStyle    = '#8a9ab0';
           ctx.font         = `500 10px 'Inter', sans-serif`;
           ctx.fillText('Total', cx, cy - 12);
-          ctx.fillStyle = '#d8dde6';
+          ctx.fillStyle = '#1a1f2e';
           ctx.font      = `600 14px 'JetBrains Mono', monospace`;
           ctx.fillText(sym + totalDisplay.toLocaleString('en-US', { maximumFractionDigits: 0 }), cx, cy + 8);
           ctx.restore();

@@ -21,7 +21,6 @@ const ACCOUNT_ENVIRONMENTS = {
   "ION":                         "production",
   "ION-SandBox":                 "production",
   "sandbox-infinity":            "production",
-  "infinity-prod":               "production",
 
   //Golden copy (ION- BANCO)
   "RESPALDOS-IONBANCO":         "goldencopy",
@@ -41,7 +40,6 @@ const ACCOUNT_ENVIRONMENTS = {
   "Master ionbanco":    "admin",
   "Identidad":          "admin",
   "043309360543":       "admin",
-  "ALMACENAMIENTO-IONBANCO": "admin",
   //----Seguridad------------------------------------------------
   "ION-Seguridad":      "seguridad",
   "SEGURIDAD-IONBANCO": "seguridad",
@@ -49,12 +47,12 @@ const ACCOUNT_ENVIRONMENTS = {
 
 };
 
-// ── Paleta y etiquetas por ambiente ────────────────────────────
+
 
 const ENVIRONMENT_META = {
-  production:  { label: "Producción",   color: "#4e9eff", colorAlpha: "#4e9effbb" },
-  QA:          { label: "QA",           color: "#f5a623", colorAlpha: "#f5a623bb" },
-  development: { label: "Dev",          color: "#3ecf8e", colorAlpha: "#3ecf8ebb" },
+  production:  { label: "Producción",   color: "#17CF77", colorAlpha: "#17CF77" },
+  QA:          { label: "QA",           color: "#4B4BFF", colorAlpha: "#4B4BFFbb" },
+  development: { label: "Dev",          color: "#ff5A31", colorAlpha: "#ff5A31bb" },
   other:       { label: "Otros",        color: "#6b7280", colorAlpha: "#6b7280bb" },
   goldencopy:  { label: "Golden Copy",  color: "rgb(184, 162, 40)", colorAlpha: "rgb(110, 99, 32)"},
   admin:       {label:  "Admin",        color:"rgb(184, 40, 40)", colorAlpha:"rgb(231, 64, 64)"},

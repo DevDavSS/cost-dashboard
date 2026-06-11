@@ -4,6 +4,8 @@
 // En producción: cambiar `dataFile` por `endpoint` con auth.
 // ───────────────────────────────────────────────────────────────
 
+
+
 const ORGS = [
   {
     id:       'sofom',
@@ -11,7 +13,7 @@ const ORGS = [
     sublabel: 'Infraestructura Cloud · AWS',
     endpoint: CONFIG.API_SOFOM_ENDPOINT,
     forecastEndpoint: CONFIG.API_SOFOM_FORECAST_ENDPOINT,
-    color:    '#c8a96e',              // gold
+    color:    '#4B4BFF',              // gold
   },
   {
     id:       'ion',
@@ -19,7 +21,7 @@ const ORGS = [
     sublabel: 'Infraestructura Cloud · AWS',
     endpoint: CONFIG.API_ION_ENDPOINT,
     forecastEndpoint: CONFIG.API_ION_FORECAST_ENDPOINT,
-    color:    '#7b9bad',              // steel blue
+    color:    '#E9D453',                // steel blue
   }
 ];
 
@@ -29,3 +31,22 @@ let activeOrgId = ORGS[0].id;
 function getActiveOrg() {
   return ORGS.find(o => o.id === activeOrgId);
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
