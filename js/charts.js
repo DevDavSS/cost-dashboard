@@ -406,14 +406,15 @@ let _overviewChart = null;
 let _forecastOrgChart = null;
 let _forecastChart = null;
 
-function renderOverview() {
+async function renderOverview() {
   // Recopilar datasets cacheados de cada org
+  await window.ensureForecastLoaded();
 
-  const orgsConDatos = ORGS
-    .map(org => ({ org, data: getCachedDataset(org.id) }))
-    .filter(({ data }) => data !== null);
-  // ── Poblar selector de meses ─────────────────────
-const monthSelect = document.getElementById('overview-month-select');
+    const orgsConDatos = ORGS
+      .map(org => ({ org, data: getCachedDataset(org.id) }))
+      .filter(({ data }) => data !== null);
+    // ── Poblar selector de meses ─────────────────────
+  const monthSelect = document.getElementById('overview-month-select');
 
 if (monthSelect) {
 
@@ -549,16 +550,12 @@ const forecastBaseTotal = orgsConDatos.reduce((acc, { data }) => {
 
     const currentDate = new Date();
 
-    const currentMonth = currentDate.getMonth() + 1;
-
-    const avgMonthlySpend =
-      currentMonth > 0
-        ? (forecastBaseTotal / currentMonth)
-        : 0;
+    const forecastCache = window.forecastCache;
 
     const forecastAnnual =
-      avgMonthlySpend * 12;
+      forecastCache?.data?.global_year_forecast || 0;
 
+    const avgMonthlySpend = forecastAnnual / 12;  
     const remainingForecast =
       Math.max(
         forecastAnnual - forecastBaseTotal,
@@ -659,15 +656,15 @@ const forecastBaseTotal = orgsConDatos.reduce((acc, { data }) => {
   if (forecastMetaEl) {
 
     forecastMetaEl.innerHTML = `
-      Basado en ${currentMonth} meses acumulados ·
-      Promedio mensual:
-      <strong>
-        ${sym}${(avgMonthlySpend * rate).toLocaleString('en-US', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
-        })}
-      </strong>
-    `;
+        Basado en modelo de forecast ·
+        Promedio mensual:
+        <strong>
+          ${sym}${(avgMonthlySpend * rate).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          })}
+        </strong>
+      `;
   }
   // ── Render presupuesto ─────────────────────────
 
@@ -727,77 +724,58 @@ if (budgetConsumedProgressEl) {
       forecastBaseTotal,
       remainingForecast
     );
-    renderForecastOrgChart(
-      forecastTotalesHero,
-      rate,
-      sym
-    );
+    console.log("Forecast cache:", window.forecastCache);
+
 // ── Forecast chart ───────────────────────────
 
-const forecastExpand =
-  document.getElementById('overview-forecast-expand');
+const forecastExpand = document.getElementById('overview-forecast-expand');
+const forecastToggle = document.getElementById('overview-forecast-toggle');
+const mainLegend     = document.getElementById('overview-forecast-main-legend');
 
-const forecastToggle =
-  document.getElementById('overview-forecast-toggle');
+function renderForecastMainLegend() {
+  if (!mainLegend) return;
+  mainLegend.innerHTML = `
+    <div class="overview-forecast-legend-row">
+      <span class="overview-forecast-legend-dot"
+            style="background:rgba(75,75,255,.85)"></span>
+      <span class="overview-forecast-legend-name">Consumido actual</span>
+      <span class="overview-forecast-legend-value">
+        ${sym}${(forecastBaseTotal * rate).toLocaleString('en-US', { maximumFractionDigits: 0 })}
+      </span>
+    </div>
+    <div class="overview-forecast-legend-row">
+      <span class="overview-forecast-legend-dot"
+            style="background:rgba(23,207,119,.85)"></span>
+      <span class="overview-forecast-legend-name">Proyección restante</span>
+      <span class="overview-forecast-legend-value">
+        ${sym}${(remainingForecast * rate).toLocaleString('en-US', { maximumFractionDigits: 0 })}
+      </span>
+    </div>
+  `;
+}
+
+renderForecastMainLegend();
+
+// Siempre renderizar en el flujo principal (como estaba antes)
+
+if (window.forecastCache?.groups?.length) {
+  renderForecastOrgChart(window.forecastCache.groups, rate, sym);
+}
 
 if (forecastToggle && !forecastToggle.dataset.bound) {
-
   forecastToggle.addEventListener('click', () => {
+    const isHidden = forecastExpand.classList.toggle('hidden');
 
-    forecastExpand.classList.toggle('hidden');
+    renderForecastMainLegend();
 
-    renderForecastChart(
-      totalGlobal,
-      remainingForecast
-    );
-    
-    const mainLegend =
-  document.getElementById('overview-forecast-main-legend');
-
-    if (mainLegend) {
-
-      mainLegend.innerHTML = `
-        <div class="overview-forecast-legend-row">
-
-          <span
-            class="overview-forecast-legend-dot"
-            style="background:rgba(75,75,255,.85)">
-          </span>
-
-          <span class="overview-forecast-legend-name">
-            Consumido actual
-          </span>
-
-          <span class="overview-forecast-legend-value">
-            ${sym}${(totalGlobal * rate).toLocaleString('en-US', {
-              maximumFractionDigits: 0
-            })}
-          </span>
-
-        </div>
-
-        <div class="overview-forecast-legend-row">
-
-          <span
-            class="overview-forecast-legend-dot"
-            style="background:rgba(23,207,119,.85)">
-          </span>
-
-          <span class="overview-forecast-legend-name">
-            Proyección restante
-          </span>
-
-          <span class="overview-forecast-legend-value">
-            ${sym}${(remainingForecast * rate).toLocaleString('en-US', {
-              maximumFractionDigits: 0
-            })}
-          </span>
-
-        </div>
-      `;
-    }
-
+    // Solo hacer resize — no destruir ni recrear
+    if (!isHidden) {
+      requestAnimationFrame(() => {
+        if (_forecastChart)    _forecastChart.resize();
+        if (_forecastOrgChart) _forecastOrgChart.resize();
       });
+    }
+  });
 
   forecastToggle.dataset.bound = 'true';
 }
@@ -900,230 +878,101 @@ if (forecastToggle && !forecastToggle.dataset.bound) {
   // ── Render environment charts below ───────────────────────────
   renderEnvironmentCharts(orgsConDatos, rate, sym);
 }
-    function renderForecastOrgChart(orgs, rate, sym) {
+function renderForecastOrgChart(orgs, rate, sym) {
+  const canvas = document.getElementById('overview-forecast-org-chart');
+  const legend = document.getElementById('overview-forecast-org-legend');
 
-      const canvas =
-        document.getElementById('overview-forecast-org-chart');
+  if (!canvas) return;
 
-      const legend =
-        document.getElementById('overview-forecast-org-legend');
+  if (_forecastOrgChart) {
+    _forecastOrgChart.destroy();
+    _forecastOrgChart = null;
+  }
 
-      if (!canvas) return;
+  // Bug 1 corregido: una sola declaración, usando los campos reales de groups[]
+  const labels      = orgs.map(g => g.orgLabel);
+  const values      = orgs.map(g => g.yearTotal * rate);
+  const colors      = orgs.map(g => g.orgColor);
+  const colorsAlpha = colors.map(c => c + 'bb');
 
-      if (_forecastOrgChart) {
-        _forecastOrgChart.destroy();
-        _forecastOrgChart = null;
-      }
-
-      const labels =
-        orgs.map(o => o.label);
-
-
-      const currentDate =
-        new Date();
-
-      const currentMonth =
-        currentDate.getMonth() + 1;
-
-      // usar forecast anual por org
-      const values =
-        orgs.map(o => {
-
-          const avgMonthly =
-            currentMonth > 0
-              ? (o.cost / currentMonth)
-              : 0;
-
-          const annualForecast =
-            avgMonthly * 12;
-
-          return annualForecast * rate;
-        });
-
-      const colors =
-        orgs.map(o => o.color);
-
-      const colorsAlpha =
-        colors.map(c => c + 'bb');
-
-      _forecastOrgChart = new Chart(
-        canvas.getContext('2d'),
-        {
-
-          type: 'doughnut',
-
-          data: {
-
-            labels,
-
-            datasets: [{
-
-              data: values,
-
-              backgroundColor: colorsAlpha,
-
-              borderColor: colors,
-
-              borderWidth: 2,
-
-              hoverOffset: 10
-            }]
-          },
-
-          options: {
-
-            maintainAspectRatio: true,
-            aspectRatio: 1,
-
-            cutout: '60%',
-
-            plugins: {
-
-              legend: {
-                display: false
-              },
-
-              tooltip: {
-
-                backgroundColor: '#ffffff',
-
-                borderColor: '#d0d5dd',
-
-                borderWidth: 1,
-
-                titleColor: '#4a5568',
-
-                bodyColor: '#1a1f2e',
-
-                callbacks: {
-
-                  label: ctx => {
-
-                    const val = ctx.parsed;
-
-                    return ` ${sym}${val.toLocaleString('en-US', {
-                      minimumFractionDigits: 2,
-                      maximumFractionDigits: 2
-                    })}`;
-                  }
-                }
-              }
-            }
-          },
-          plugins: [{
-
-              id: 'forecastOrgCenterText',
-
-              afterDraw(chart) {
-
-                const {
-                  ctx,
-                  chartArea: {
-                    top,
-                    bottom,
-                    left,
-                    right
-                  }
-                } = chart;
-
-                const cx =
-                  (left + right) / 2;
-
-                const cy =
-                  (top + bottom) / 2;
-
-                const total =
-                  values.reduce((a, b) => a + b, 0);
-
-                ctx.save();
-
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-
-                // label
-                ctx.fillStyle = '#8a9ab0';
-
-                ctx.font =
-                  `500 11px 'Inter', sans-serif`;
-
-                ctx.fillText(
-                  'Organizaciones',
-                  cx,
-                  cy - 12
-                );
-
-                // total
-                ctx.fillStyle = '#1a1f2e';
-
-                ctx.font =
-                  `700 18px 'JetBrains Mono', monospace`;
-
-                ctx.fillText(
-                  `${sym}${total.toLocaleString('en-US', {
-                    maximumFractionDigits: 0
-                  })}`,
-                  cx,
-                  cy + 10
-                );
-
-                ctx.restore();
-              }
-            }]
+  _forecastOrgChart = new Chart(canvas.getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{
+        data:            values,
+        backgroundColor: colorsAlpha,
+        borderColor:     colors,
+        borderWidth:     2,
+        hoverOffset:     10
+      }]
+    },
+    options: {
+      maintainAspectRatio: true,
+      aspectRatio: 1,
+      cutout: '60%',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#ffffff',
+          borderColor:     '#d0d5dd',
+          borderWidth:     1,
+          titleColor:      '#4a5568',
+          bodyColor:       '#1a1f2e',
+          callbacks: {
+            label: ctx => ` ${sym}${ctx.parsed.toLocaleString('en-US', {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2
+            })}`
+          }
         }
-      );
-
-      // ── Leyenda custom ─────────────────────
-
-      if (legend) {
-
-        legend.innerHTML = '';
-        orgs.forEach(o => {
-
-          const currentDate =
-            new Date();
-
-          const currentMonth =
-            currentDate.getMonth() + 1;
-
-          const avgMonthly =
-            currentMonth > 0
-              ? (o.cost / currentMonth)
-              : 0;
-
-          const annualForecast =
-            avgMonthly * 12;
-
-          const forecastValue =
-            annualForecast * rate;
-
-          const div =
-            document.createElement('div');
-
-          div.className =
-            'overview-forecast-legend-row';
-
-          div.innerHTML = `
-
-            <span
-              class="overview-forecast-legend-dot"
-              style="background:${o.color}">
-            </span>
-
-            <span class="overview-forecast-legend-name">
-              ${o.label}
-            </span>
-
-            <span class="overview-forecast-legend-value">
-              ${sym}${forecastValue.toLocaleString('en-US', {
-                maximumFractionDigits: 0
-              })}
-            </span>
-          `;
-
-          legend.appendChild(div);
-        });
       }
-    }
+    },
+    plugins: [{
+      id: 'forecastOrgCenterText',
+      afterDraw(chart) {
+        const { ctx, chartArea: { top, bottom, left, right } } = chart;
+        const cx = (left + right) / 2;
+        const cy = (top  + bottom) / 2;
+        const total = values.reduce((a, b) => a + b, 0);
+
+        ctx.save();
+        ctx.textAlign    = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.fillStyle = '#8a9ab0';
+        ctx.font      = `500 11px 'Inter', sans-serif`;
+        ctx.fillText('Organizaciones', cx, cy - 12);
+
+        ctx.fillStyle = '#1a1f2e';
+        ctx.font      = `700 18px 'JetBrains Mono', monospace`;
+        ctx.fillText(`${sym}${total.toLocaleString('en-US', { maximumFractionDigits: 0 })}`, cx, cy + 10);
+
+        ctx.restore();
+      }
+    }]
+  });
+
+  // Bug 2 corregido: leyenda usa g.orgColor / g.orgLabel / g.yearTotal
+  if (legend) {
+    legend.innerHTML = '';
+
+    orgs.forEach(g => {
+      const forecastValue = g.yearTotal * rate; // única línea, sin línea muerta
+
+      const div = document.createElement('div');
+      div.className = 'overview-forecast-legend-row';
+      div.innerHTML = `
+        <span class="overview-forecast-legend-dot" style="background:${g.orgColor}"></span>
+        <span class="overview-forecast-legend-name">${g.orgLabel}</span>
+        <span class="overview-forecast-legend-value">
+          ${sym}${forecastValue.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+        </span>
+      `;
+      legend.appendChild(div);
+    });
+  }
+}
 function renderForecastChart(consumed, projectedRemaining) {
 
   const canvas =

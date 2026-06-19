@@ -29,7 +29,10 @@ let _fcastMode = 'consolidated'; // 'consolidated' | 'byaccount'
 // ── Cache para re-render sin fetch ───────────────────────────
 let _fcastData    = null;
 let _fcastGrouped = null;
-
+window.forecastCache = {
+  data: null,
+  groups: null
+};
 // ─────────────────────────────────────────────────────────────
 //  Sidebar listener
 // ─────────────────────────────────────────────────────────────
@@ -44,8 +47,19 @@ if (_fcastSidebarBtn) {
 async function renderForecast() {
   let data;
 
-  try {
+  // 1. Cargar cache si no existe
+  await ensureForecastLoaded();
 
+  // 2. Pintar inmediatamente lo que ya está en cache
+  if (window.forecastCache?.data && window.forecastCache?.groups) {
+    _renderForecastWithData(
+      window.forecastCache.data,
+      window.forecastCache.groups
+    );
+  }
+
+  try {
+    // 3. Obtener datos frescos del API con el Bearer Token
     const token = sessionStorage.getItem("id_token");
 
     const results = await Promise.all(
@@ -55,27 +69,56 @@ async function renderForecast() {
           headers: {
             Authorization: `Bearer ${token}`
           }
-        }).then(r => r.json())
+        }).then(async r => {
+          if (!r.ok) {
+            throw new Error(`Forecast API error ${r.status}`);
+          }
+          return r.json();
+        })
       )
     );
 
+    // 4. Fusionar respuesta de todas las organizaciones
     data = {
-      generated_at:         results[0].generated_at,
-      forecast_type:        results[0].forecast_type,
-      organizations:        results.flatMap(r => r.organizations || []),
-      global_year_forecast: results.reduce((s, r) => s + (r.global_year_forecast || 0), 0),
+      generated_at: results[0]?.generated_at,
+      forecast_type: results[0]?.forecast_type,
+      organizations: results.flatMap(r => r.organizations || []),
+      global_year_forecast: results.reduce(
+        (sum, r) => sum + (r.global_year_forecast || 0),
+        0
+      ),
     };
 
   } catch (e) {
-    console.warn('forecast.js: usando datos de ejemplo.', e);
+    console.warn("forecast.js: error obteniendo forecast, usando cache.", e);
+
+    // Si ya hay cache no destruirlo
+    if (window.forecastCache?.data) {
+      return;
+    }
+
+    // Último fallback: datos de ejemplo
     data = _fcastSampleData();
   }
 
-  _fcastData    = data;
-  _fcastGrouped = _groupAccountsByOrg(data.organizations || []);
-  _renderForecastWithData(data, _fcastGrouped);
+  // 5. Actualizar estado interno
+  _fcastData = data;
+  _fcastGrouped = _groupAccountsByOrg(
+    data.organizations || []
+  );
+
+  // 6. Actualizar cache global
+  window.forecastCache = {
+    data: _fcastData,
+    groups: _fcastGrouped
+  };
+
+  // 7. Re-render con los datos más recientes
+  _renderForecastWithData(
+    _fcastData,
+    _fcastGrouped
+  );
 }
- 
 function reRenderForecast() {
   if (_fcastData && _fcastGrouped) _renderForecastWithData(_fcastData, _fcastGrouped);
 
@@ -84,6 +127,47 @@ function reRenderForecast() {
   if (_fcastData && _fcastGrouped) _renderForecastWithData(_fcastData, _fcastGrouped);
 }
 
+async function ensureForecastLoaded() {
+
+  if (window.forecastCache?.data) {
+    return;
+  }
+
+  const token = sessionStorage.getItem("id_token");
+
+  const results = await Promise.all(
+    ORGS.map(org =>
+      fetch(org.forecastEndpoint, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      }).then(r => r.json())
+    )
+  );
+
+  const data = {
+    generated_at: results[0].generated_at,
+    forecast_type: results[0].forecast_type,
+    organizations: results.flatMap(
+      r => r.organizations || []
+    ),
+    global_year_forecast: results.reduce(
+      (sum, r) => sum + (r.global_year_forecast || 0),
+      0
+    )
+  };
+
+  _fcastData = data;
+  _fcastGrouped = _groupAccountsByOrg(
+    data.organizations || []
+  );
+
+  window.forecastCache = {
+    data: _fcastData,
+    groups: _fcastGrouped
+  };
+}
 // ═════════════════════════════════════════════════════════════
 //  PARSER: agrupa cuentas → orgs
 // ═════════════════════════════════════════════════════════════
@@ -671,3 +755,4 @@ function _setText(id, text) {
   const el = document.getElementById(id);
   if (el) el.textContent = text;
 }
+window.ensureForecastLoaded = ensureForecastLoaded;
