@@ -59,16 +59,12 @@ async function renderForecast() {
   }
 
   try {
-    // 3. Obtener datos frescos del API con el Bearer Token
-    const token = sessionStorage.getItem("id_token");
+
 
     const results = await Promise.all(
       ORGS.map(org =>
         fetch(org.forecastEndpoint, {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
+          method: "GET"
         }).then(async r => {
           if (!r.ok) {
             throw new Error(`Forecast API error ${r.status}`);
@@ -133,15 +129,12 @@ async function ensureForecastLoaded() {
     return;
   }
 
-  const token = sessionStorage.getItem("id_token");
+
 
   const results = await Promise.all(
     ORGS.map(org =>
       fetch(org.forecastEndpoint, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
+        method: "GET"
       }).then(r => r.json())
     )
   );

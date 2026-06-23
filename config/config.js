@@ -1,7 +1,7 @@
 const CONFIG = {
 
     COGNITO_DOMAIN:
-    "https://us-east-2rip8oqsoc.auth.us-east-2.amazoncognito.com",
+    "",   /* EN caso de volver a usar cognito, actualizar endpoint */
 
     CLIENT_ID:
     "7jvkiuv13tlqromr87f57jp6rg",
